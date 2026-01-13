@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEL 社會情緒學習測驗工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入 html2canvas 實現截圖功能 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        .option-button.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        .screenshot-area {
+            background-color: white !important;
+        }
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 導覽列 -->
+    <nav class="bg-white shadow-sm py-4 px-6 sticky top-0 z-50 no-print">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold text-blue-600 flex items-center">
+                <i class="fas fa-heart-pulse mr-2"></i>SEL 測驗工具
+            </h1>
+            <button onclick="resetApp()" class="text-gray-500 hover:text-blue-600 text-sm">
+                <i class="fas fa-redo mr-1"></i> 重新開始
+            </button>
+        </div>
+    </nav>
+
+    <main class="flex-grow container mx-auto max-w-4xl px-4 py-8">
+        
+        <!-- 首頁 / 說明 -->
+        <div id="screen-home" class="bg-white rounded-2xl shadow-xl p-8 text-center">
+            <div class="w-20 h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-users-viewfinder text-3xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-4">探索你的情緒超能力</h2>
+            <p class="text-gray-600 mb-8 leading-relaxed">
+                這份測驗共有 20 題，將深入分析您的五大核心能力。完成後，您將獲得一份針對您個人得分量身打造的成長建議報告。
+            </p>
+            <button onclick="startQuiz()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-full transition duration-300 shadow-lg">
+                立即開始 (20題)
+            </button>
+        </div>
+
+        <!-- 測驗內容 -->
+        <div id="screen-quiz" class="hidden">
+            <div class="mb-6">
+                <div class="flex justify-between items-end mb-2">
+                    <span id="category-label" class="text-blue-600 font-bold text-lg">自我覺察</span>
+                    <span id="progress-text" class="text-gray-400 text-sm">1 / 20</span>
+                </div>
+                <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="bg-blue-600 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-lg p-8">
+                <h3 id="question-text" class="text-xl font-medium mb-8 leading-tight">載入中...</h3>
+                
+                <div class="grid grid-cols-1 gap-4">
+                    <button onclick="handleAnswer(1)" class="option-button flex items-center p-4 border-2 border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50 transition-all text-left group">
+                        <span class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center mr-4 group-hover:border-blue-400">1</span>
+                        非常不符合
+                    </button>
+                    <button onclick="handleAnswer(2)" class="option-button flex items-center p-4 border-2 border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50 transition-all text-left group">
+                        <span class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center mr-4 group-hover:border-blue-400">2</span>
+                        不符合
+                    </button>
+                    <button onclick="handleAnswer(3)" class="option-button flex items-center p-4 border-2 border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50 transition-all text-left group">
+                        <span class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center mr-4 group-hover:border-blue-400">3</span>
+                        普通
+                    </button>
+                    <button onclick="handleAnswer(4)" class="option-button flex items-center p-4 border-2 border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50 transition-all text-left group">
+                        <span class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center mr-4 group-hover:border-blue-400">4</span>
+                        符合
+                    </button>
+                    <button onclick="handleAnswer(5)" class="option-button flex items-center p-4 border-2 border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50 transition-all text-left group">
+                        <span class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center mr-4 group-hover:border-blue-400">5</span>
+                        非常符合
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 結果與分析 -->
+        <div id="screen-result" class="hidden">
+            <div id="result-card" class="bg-white rounded-2xl shadow-xl p-6 md:p-8 mb-8 screenshot-area">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-gray-800">您的 SEL 社會情緒學習分析報告</h2>
+                    <p class="text-gray-500 text-sm mt-1">分析日期：<span id="report-date"></span></p>
+                </div>
+                
+                <div class="mb-10 aspect-square max-w-sm mx-auto">
+                    <canvas id="analysisChart"></canvas>
+                </div>
+
+                <div class="mb-6">
+                    <h3 class="font-bold text-lg border-b pb-2 mb-4 text-gray-700">詳細解析與行動建議</h3>
+                    <div id="analysis-details" class="space-y-6">
+                        <!-- 詳細建議會動態插入 -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 text-center flex flex-col sm:flex-row justify-center gap-4 no-print">
+                <button onclick="resetApp()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-8 rounded-xl transition">
+                    <i class="fas fa-undo mr-2"></i>重新測驗
+                </button>
+                <button id="download-btn" onclick="downloadScreenshot()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition shadow-lg flex items-center justify-center">
+                    <i class="fas fa-camera mr-2"></i>下載分析截圖 (PNG)
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="py-6 text-center text-gray-400 text-sm no-print">
+        &copy; 2024 SEL 分析工具庫 - 幫助每個人成長
+    </footer>
+
+    <script>
+        const questions = [
+            // 自我覺察 (Self-Awareness)
+            { category: "自我覺察", text: "我能準確描述我正在感受的情緒。", id: 0 },
+            { category: "自我覺察", text: "我了解自己的長處與需要改進的地方。", id: 1 },
+            { category: "自我覺察", text: "我有信心能克服生活中的困難挑戰。", id: 2 },
+            { category: "自我覺察", text: "我了解什麼樣的情況會讓我產生強烈的情緒反應。", id: 3 },
+            
+            // 自我管理 (Self-Management)
+            { category: "自我管理", text: "當我感到生氣或沮喪時，我能讓自己冷靜下來。", id: 4 },
+            { category: "自我管理", text: "我能為自己設定目標並努力去達成。", id: 5 },
+            { category: "自我管理", text: "面對壓力時，我能保持專注而不是驚慌失措。", id: 6 },
+            { category: "自我管理", text: "當我面臨挑戰時，我能保持積極的態度並持續嘗試。", id: 7 },
+            
+            // 社會覺察 (Social Awareness)
+            { category: "社會覺察", text: "我能理解並尊重與我觀點不同的人。", id: 8 },
+            { category: "社會覺察", text: "我能察覺到他人的情緒變化。", id: 9 },
+            { category: "社會覺察", text: "我懂得體諒他人的處境與感受。", id: 10 },
+            { category: "社會覺察", text: "我能辨識出團體中不同的立場與觀點。", id: 11 },
+            
+            // 人際技巧 (Relationship Skills)
+            { category: "人際技巧", text: "我能清楚地向他人表達我的想法。", id: 12 },
+            { category: "人際技巧", text: "當與朋友發生衝突時，我會嘗試和平解決。", id: 13 },
+            { category: "人際技巧", text: "我能與不同背景的人進行有效的團隊合作。", id: 14 },
+            { category: "人際技巧", text: "我懂得在適當的時候向他人尋求幫助或支持。", id: 15 },
+            
+            // 負責任的決策 (Responsible Decision-Making)
+            { category: "負責任的決策", text: "做決定前，我會考慮行為帶來的後果。", id: 16 },
+            { category: "負責任的決策", text: "我會根據道德與安全標準來選擇我的行為。", id: 17 },
+            { category: "負責任的決策", text: "遇到問題時，我能找出多種解決方案並評估效果。", id: 18 },
+            { category: "負責任的決策", text: "我能從過去的錯誤中學習，並在未來做出更好的選擇。", id: 19 }
+        ];
+
+        const categoryInfo = {
+            "自我覺察": { 
+                icon: "fa-user-tag", 
+                color: "#3b82f6", 
+                desc: "認識自己的情緒、價值觀和優點的能力。",
+                advice: {
+                    high: "您有極佳的自我覺察力！建議開始進行「情緒日誌」，記錄引發強烈情緒的具體事件，進一步探索深層價值觀。",
+                    mid: "您已能識別基本情緒。建議在感到壓力時停下來問自己：「我現在身體哪個部位有感覺？」幫助連結生理與心理狀態。",
+                    low: "建議每天睡前練習「情緒點名」，回想今天出現的三種情緒，並練習將它們標記出來（如：焦慮、欣慰、疲憊）。"
+                }
+            },
+            "自我管理": { 
+                icon: "fa-sliders", 
+                color: "#10b981", 
+                desc: "有效調節情緒、思考和行為的能力。",
+                advice: {
+                    high: "您的情緒韌性很強。可以嘗試學習「正念冥想」或更進階的時間管理技巧，將這份穩定性應用在長期目標上。",
+                    mid: "您有管理意識。建議建立一個「情緒急救包」，列出 3 個能讓你 5 分鐘內冷靜下來的方法（如：深呼吸、散步）。",
+                    low: "當情緒來襲時，練習「停三秒」法則：先停住動作，深呼吸一次，再決定下一步，避免衝動反應反應。"
+                }
+            },
+            "社會覺察": { 
+                icon: "fa-earth-asia", 
+                color: "#f59e0b", 
+                desc: "理解並同理他人觀點和背景的能力。",
+                advice: {
+                    high: "您極具同理心。可以嘗試參與志工服務或跨領域社群，將這份理解力轉化為促進社群和諧的影響力。",
+                    mid: "您能察覺他人感受。練習「換位思考」：當他人與你意見不同時，試著在腦中說出對方的三個可能理由。",
+                    low: "建議從觀察「肢體語言」開始。在與人交談時，多注意對方的眼神、表情與坐姿，學習判讀非語言訊息。"
+                }
+            },
+            "人際技巧": { 
+                icon: "fa-comments", 
+                color: "#8b5cf6", 
+                desc: "建立和維持健康、有意義關係的能力。",
+                advice: {
+                    high: "您是優秀的溝通者。可以學習「衝突調解」技巧，幫助身邊的朋友或同事達成共識，成為團隊的黏著劑。",
+                    mid: "您的溝通基礎良好。建議練習使用「我訊息」（如：我感覺...因為...），這能讓你在表達需求時減少對方的防衛心。",
+                    low: "建議從「主動傾聽」開始。對方說話時不急著給建議，而是重複對方的話（如：你剛才是說...對嗎？），確保理解正確。"
+                }
+            },
+            "負責任的決策": { 
+                icon: "fa-gavel", 
+                color: "#ef4444", 
+                desc: "在不同情境下做出具有建設性選擇的能力。",
+                advice: {
+                    high: "您做決策非常周全。可以嘗試挑戰更複雜的專案，或學習「系統性思考」，評估決策對整體環境的長期影響。",
+                    mid: "您有責任感。在做重要決定前，練習列出「利弊清單」，並詢問自己：「這個決定一年後我會怎麼看？」",
+                    low: "練習從「小決定」開始負責。每天睡前選出一件做對的事，思考為什麼這個選擇是好的，建立掌控感與信心。"
+                }
+            }
+        };
+
+        let currentQuestionIndex = 0;
+        let answers = [];
+        let chartInstance = null;
+
+        function startQuiz() {
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            updateQuestion();
+        }
+
+        function updateQuestion() {
+            const q = questions[currentQuestionIndex];
+            document.getElementById('question-text').innerText = q.text;
+            document.getElementById('category-label').innerText = q.category;
+            document.getElementById('progress-text').innerText = `${currentQuestionIndex + 1} / ${questions.length}`;
+            
+            const progress = ((currentQuestionIndex) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+        }
+
+        function handleAnswer(score) {
+            answers.push({
+                category: questions[currentQuestionIndex].category,
+                score: score
+            });
+
+            if (currentQuestionIndex < questions.length - 1) {
+                currentQuestionIndex++;
+                updateQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-result').classList.remove('hidden');
+            document.getElementById('report-date').innerText = new Date().toLocaleDateString('zh-TW');
+            
+            const summary = {};
+            answers.forEach(a => {
+                if (!summary[a.category]) summary[a.category] = { total: 0, count: 0 };
+                summary[a.category].total += a.score;
+                summary[a.category].count++;
+            });
+
+            const labels = Object.keys(categoryInfo);
+            const scores = labels.map(l => (summary[l].total / summary[l].count).toFixed(1));
+
+            renderChart(labels, scores);
+            renderAnalysis(summary);
+            window.scrollTo(0, 0);
+        }
+
+        function renderChart(labels, data) {
+            const ctx = document.getElementById('analysisChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '能力水平',
+                        data: data,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: '#3b82f6',
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#3b82f6',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    animation: false,
+                    scales: {
+                        r: {
+                            min: 0,
+                            max: 5,
+                            ticks: { stepSize: 1, display: false },
+                            grid: { color: '#e2e8f0' },
+                            angleLines: { color: '#e2e8f0' },
+                            pointLabels: {
+                                font: { size: 14, weight: 'bold' },
+                                color: '#475569'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function renderAnalysis(summary) {
+            const container = document.getElementById('analysis-details');
+            container.innerHTML = '';
+
+            Object.keys(categoryInfo).forEach(category => {
+                const avg = (summary[category].total / summary[category].count);
+                const info = categoryInfo[category];
+                
+                let feedback = "";
+                let levelText = "";
+                let levelColor = "";
+
+                if (avg >= 4) {
+                    feedback = info.advice.high;
+                    levelText = "優勢區";
+                    levelColor = "bg-green-100 text-green-700 border-green-200";
+                } else if (avg >= 3) {
+                    feedback = info.advice.mid;
+                    levelText = "發展中";
+                    levelColor = "bg-blue-100 text-blue-700 border-blue-200";
+                } else {
+                    feedback = info.advice.low;
+                    levelText = "需關注";
+                    levelColor = "bg-orange-100 text-orange-700 border-orange-200";
+                }
+
+                const section = document.createElement('div');
+                section.className = "p-5 bg-white border border-gray-100 rounded-xl shadow-sm";
+                
+                section.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="flex-shrink-0 w-12 h-12 rounded-lg flex items-center justify-center text-white" style="background-color: ${info.color}">
+                            <i class="fas ${info.icon} text-xl"></i>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <h4 class="font-bold text-lg text-gray-800">${category}</h4>
+                                <div class="flex gap-2">
+                                    <span class="px-2 py-0.5 rounded text-xs font-bold border ${levelColor}">${levelText}</span>
+                                    <span class="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs font-bold border border-gray-200">得分: ${avg.toFixed(1)}</span>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-400 mb-3 italic">${info.desc}</p>
+                            <div class="bg-slate-50 p-3 rounded-lg border-l-4" style="border-color: ${info.color}">
+                                <p class="text-gray-700 text-sm leading-relaxed">
+                                    <strong class="text-gray-900 block mb-1"><i class="fas fa-bullseye mr-1"></i> 行動指引：</strong>
+                                    ${feedback}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(section);
+            });
+        }
+
+        async function downloadScreenshot() {
+            const btn = document.getElementById('download-btn');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>生成圖片中...';
+            btn.disabled = true;
+
+            try {
+                const element = document.getElementById('result-card');
+                const canvas = await html2canvas(element, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    windowWidth: 800 // 確保手機端截圖寬度一致
+                });
+
+                const image = canvas.toDataURL("image/png");
+                const link = document.createElement('a');
+                const date = new Date().toISOString().slice(0, 10);
+                link.download = `SEL-分析報告-${date}.png`;
+                link.href = image;
+                link.click();
+            } catch (error) {
+                console.error("截圖失敗:", error);
+                alert("圖片生成失敗，請嘗試再點擊一次。");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function resetApp() {
+            if(confirm("確定要重新開始測驗嗎？目前的作答將不會被儲存。")) {
+                currentQuestionIndex = 0;
+                answers = [];
+                document.getElementById('screen-result').classList.add('hidden');
+                document.getElementById('screen-quiz').classList.add('hidden');
+                document.getElementById('screen-home').classList.remove('hidden');
+                window.scrollTo(0, 0);
+            }
+        }
+    </script>
+</body>
+</html>
